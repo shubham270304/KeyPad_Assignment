@@ -3,10 +3,12 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 ApplicationWindow {
+    id: root
+
     visible: true
 
-    width: 320
-    height: 560
+    width: uiConstants.windowWidth
+    height: uiConstants.windowHeight
 
     title: "KeyPad"
 
@@ -23,6 +25,175 @@ ApplicationWindow {
     property bool shiftEnabled: false
     property int keyboardMode: Main.KeypadSelectModel.Alphabet
 
+    // Reusable key components
+    component InsertKey: KeyButton {
+        property var targetEditor
+
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+        onClicked: {
+            targetEditor.insert(
+                targetEditor.cursorPosition,
+                text
+            )
+
+            targetEditor.forceActiveFocus()
+        }
+    }
+
+    component AlphaKey: KeyButton {
+        property string letters
+        property var popup
+        property bool uppercase: false
+
+        text: uppercase ? letters.toUpperCase() : letters
+
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+        onClicked: {
+            popup.letters = text
+            popup.open()
+        }
+    }
+
+    component DeleteKey: KeyButton {
+        property var targetEditor
+
+        text: "Delete"
+
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+        onClicked: {
+            if (targetEditor.cursorPosition > 0) {
+                targetEditor.remove(
+                    targetEditor.cursorPosition - 1,
+                    targetEditor.cursorPosition
+                )
+            }
+
+            targetEditor.forceActiveFocus()
+        }
+    }
+
+    component EnterKey: KeyButton {
+        property var targetEditor
+
+        text: "Enter"
+
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+        onClicked: {
+            targetEditor.insert(
+                targetEditor.cursorPosition,
+                "\n"
+            )
+
+            targetEditor.forceActiveFocus()
+        }
+    }
+
+    component SpaceKey: KeyButton {
+        property var targetEditor
+        property int columnSpan: 1
+
+        text: "Spacebar"
+
+        Layout.columnSpan: columnSpan
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+        onClicked: {
+            targetEditor.insert(
+                targetEditor.cursorPosition,
+                " "
+            )
+
+            targetEditor.forceActiveFocus()
+        }
+    }
+
+    component ModeKey: KeyButton {
+        property var targetWindow
+        property int targetMode
+
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+        onClicked: {
+            targetWindow.keyboardMode = targetMode
+            targetWindow.editor.forceActiveFocus()
+        }
+    }
+
+    component ShiftKey: KeyButton {
+        property var targetWindow
+
+        text: "Shift"
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+        onClicked: {
+            targetWindow.shiftEnabled =
+                    !targetWindow.shiftEnabled
+
+            targetWindow.editor.forceActiveFocus()
+        }
+    }
+
+    component LeftKey: KeyButton {
+        property var targetEditor
+
+        text: "←"
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+        onClicked: {
+            if (targetEditor.cursorPosition > 0) {
+                targetEditor.cursorPosition--
+            }
+
+            targetEditor.forceActiveFocus()
+        }
+    }
+
+    component RightKey: KeyButton {
+        property var targetEditor
+
+        text: "→"
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+        onClicked: {
+            if (targetEditor.cursorPosition < targetEditor.length) {
+                targetEditor.cursorPosition++
+            }
+
+            targetEditor.forceActiveFocus()
+        }
+    }
+
+    component DismissKey: KeyButton {
+        property var targetKeypad
+        property var targetEditor
+        property int columnSpan: 1
+
+        text: "Dismiss"
+        Layout.columnSpan: columnSpan
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+        onClicked: {
+            targetKeypad.visible = false
+            targetEditor.forceActiveFocus()
+        }
+    }
+
+    // Main UI
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: uiConstants.windowMargin
@@ -32,19 +203,16 @@ ApplicationWindow {
             id: editor
 
             focus: true
-
             Layout.fillWidth: true
             Layout.preferredHeight: uiConstants.editorHeight
 
             placeholderText: "Enter text..."
         }
 
-        // Show Keypad button
         KeyButton {
             text: "Show Keypad"
 
             Layout.fillWidth: true
-
             visible: !keypad.visible
 
             onClicked: {
@@ -55,959 +223,295 @@ ApplicationWindow {
 
         ColumnLayout {
             id: keypad
-
             Layout.fillWidth: true
             Layout.fillHeight: true
 
             spacing: uiConstants.layoutSpacing
 
-            // =====================================
-            // ALPHABET LAYOUT
-            // =====================================
-
+            // Alphabet layout
             GridLayout {
-                visible: keyboardMode === Main.KeypadSelectModel.Alphabet
+                visible:keyboardMode === Main.KeypadSelectModel.Alphabet
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
                 columns: uiConstants.keypadColumns
 
-                uniformCellWidths: uiConstants.uniformCellWidths
+                uniformCellWidths:uiConstants.uniformCellWidths
                 uniformCellHeights: uiConstants.uniformCellHeights
 
                 columnSpacing: uiConstants.layoutSpacing
                 rowSpacing: uiConstants.layoutSpacing
 
-                // Row 1
-                KeyButton {
-                    text: shiftEnabled ? "ABC" : "abc"
+                Repeater {
+                    model: ["abc", "def", "ghi"]
 
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        alphabetPopup.letters =
-                                shiftEnabled ? "ABC" : "abc"
-
-                        alphabetPopup.open()
+                    delegate: AlphaKey {
+                        letters: modelData
+                        popup: alphabetPopup
+                        uppercase: shiftEnabled
                     }
                 }
 
-                KeyButton {
-                    text: shiftEnabled ? "DEF" : "def"
+                DeleteKey {
+                    targetEditor: editor
+                }
 
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+                Repeater {
+                    model: ["jkl", "mno", "pqrs"]
 
-                    onClicked: {
-                        alphabetPopup.letters =
-                                shiftEnabled ? "DEF" : "def"
-
-                        alphabetPopup.open()
+                    delegate: AlphaKey {
+                        letters: modelData
+                        popup: alphabetPopup
+                        uppercase: shiftEnabled
                     }
                 }
 
-                KeyButton {
-                    text: shiftEnabled ? "GHI" : "ghi"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        alphabetPopup.letters =
-                                shiftEnabled ? "GHI" : "ghi"
-
-                        alphabetPopup.open()
-                    }
+                EnterKey {
+                    targetEditor: editor
                 }
 
-                KeyButton {
-                    text: "Delete"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        if (editor.cursorPosition > 0) {
-                            editor.remove(
-                                editor.cursorPosition - 1,
-                                editor.cursorPosition
-                            )
-                        }
-
-                        editor.forceActiveFocus()
-                    }
+                AlphaKey {
+                    letters: "tuv"
+                    popup: alphabetPopup
+                    uppercase: shiftEnabled
                 }
 
-                // Row 2
-                KeyButton {
-                    text: shiftEnabled ? "JKL" : "jkl"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        alphabetPopup.letters =
-                                shiftEnabled ? "JKL" : "jkl"
-
-                        alphabetPopup.open()
-                    }
+                AlphaKey {
+                    letters: "wxyz"
+                    popup: alphabetPopup
+                    uppercase: shiftEnabled
                 }
 
-                KeyButton {
-                    text: shiftEnabled ? "MNO" : "mno"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        alphabetPopup.letters =
-                                shiftEnabled ? "MNO" : "mno"
-
-                        alphabetPopup.open()
-                    }
-                }
-
-                KeyButton {
-                    text: shiftEnabled ? "PQRS" : "pqrs"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        alphabetPopup.letters =
-                                shiftEnabled ? "PQRS" : "pqrs"
-
-                        alphabetPopup.open()
-                    }
-                }
-
-                KeyButton {
-                    text: "Enter"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            "\n"
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                // Row 3
-                KeyButton {
-                    text: shiftEnabled ? "TUV" : "tuv"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        alphabetPopup.letters =
-                                shiftEnabled ? "TUV" : "tuv"
-
-                        alphabetPopup.open()
-                    }
-                }
-
-                KeyButton {
-                    text: shiftEnabled ? "WXYZ" : "wxyz"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        alphabetPopup.letters =
-                                shiftEnabled ? "WXYZ" : "wxyz"
-
-                        alphabetPopup.open()
-                    }
-                }
-
-                KeyButton {
+                ModeKey {
                     text: "123"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        keyboardMode =
-                                Main.KeypadSelectModel.Number
-
-                        editor.forceActiveFocus()
-                    }
+                    targetWindow: root
+                    targetMode:
+                        Main.KeypadSelectModel.Number
                 }
 
-                KeyButton {
+                ModeKey {
                     text: "!@#"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        keyboardMode =
-                                Main.KeypadSelectModel.Special
-
-                        editor.forceActiveFocus()
-                    }
+                    targetWindow: root
+                    targetMode:Main.KeypadSelectModel.Special
                 }
 
-                // Row 4
-                KeyButton {
-                    text: "Spacebar"
-
-                    Layout.columnSpan: 3
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            " "
-                        )
-
-                        editor.forceActiveFocus()
-                    }
+                SpaceKey {
+                    targetEditor: editor
+                    columnSpan: 3
                 }
 
-                // Alphabet specific: Shift
-                KeyButton {
-                    text: "Shift"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        shiftEnabled = !shiftEnabled
-                        editor.forceActiveFocus()
-                    }
+                ShiftKey {
+                    targetWindow: root
                 }
 
-                // Row 5
-                KeyButton {
-                    text: "←"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        if (editor.cursorPosition > 0) {
-                            editor.cursorPosition--
-                        }
-                        editor.forceActiveFocus()
-                    }
+                LeftKey {
+                    targetEditor: editor
                 }
 
-                KeyButton {
-                    text: "→"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        if (editor.cursorPosition < editor.length) {
-                            editor.cursorPosition++
-                        }
-
-                        editor.forceActiveFocus()
-                    }
+                RightKey {
+                    targetEditor: editor
                 }
 
-                KeyButton {
-                    text: "Dismiss"
-
-                    Layout.columnSpan: 2
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        keypad.visible = false
-                        editor.forceActiveFocus()
-                    }
+                DismissKey {
+                    targetKeypad: keypad
+                    targetEditor: editor
+                    columnSpan: 2
                 }
             }
 
-            // =====================================
-            // NUMBER LAYOUT
-            // =====================================
-
+            // Number layout
             GridLayout {
-                visible: keyboardMode === Main.KeypadSelectModel.Number
+                visible:
+                    keyboardMode ===
+                    Main.KeypadSelectModel.Number
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
                 columns: uiConstants.keypadColumns
 
-                uniformCellWidths: uiConstants.uniformCellWidths
-                uniformCellHeights: uiConstants.uniformCellHeights
+                uniformCellWidths:uiConstants.uniformCellWidths
+                uniformCellHeights:uiConstants.uniformCellHeights
 
-                columnSpacing: uiConstants.layoutSpacing
-                rowSpacing: uiConstants.layoutSpacing
+                columnSpacing:uiConstants.layoutSpacing
+                rowSpacing:uiConstants.layoutSpacing
 
-                // Row 1
-                KeyButton {
-                    text: "1"
+                Repeater {
+                    model: ["1", "2", "3"]
 
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
+                    delegate: InsertKey {
+                        text: modelData
+                        targetEditor: editor
                     }
                 }
 
-                KeyButton {
-                    text: "2"
+                DeleteKey {
+                    targetEditor: editor
+                }
 
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+                Repeater {
+                    model: ["4", "5", "6"]
 
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
+                    delegate: InsertKey {
+                        text: modelData
+                        targetEditor: editor
                     }
                 }
 
-                KeyButton {
-                    text: "3"
+                EnterKey {
+                    targetEditor: editor
+                }
 
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+                Repeater {
+                    model: ["7", "8", "9"]
 
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
+                    delegate: InsertKey {
+                        text: modelData
+                        targetEditor: editor
                     }
                 }
 
-                KeyButton {
-                    text: "Delete"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        if (editor.cursorPosition > 0) {
-                            editor.remove(
-                                editor.cursorPosition - 1,
-                                editor.cursorPosition
-                            )
-                        }
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                // Row 2
-                KeyButton {
-                    text: "4"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                KeyButton {
-                    text: "5"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                KeyButton {
-                    text: "6"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                KeyButton {
-                    text: "Enter"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            "\n"
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                // Row 3
-                KeyButton {
-                    text: "7"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                KeyButton {
-                    text: "8"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                KeyButton {
-                    text: "9"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                KeyButton {
+                ModeKey {
                     text: "ABC"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        keyboardMode =
-                                Main.KeypadSelectModel.Alphabet
-
-                        editor.forceActiveFocus()
-                    }
+                    targetWindow: root
+                    targetMode:Main.KeypadSelectModel.Alphabet
                 }
 
-                // Row 4
-                KeyButton {
+                InsertKey {
                     text: "*"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
+                    targetEditor: editor
                 }
 
-                KeyButton {
+                InsertKey {
                     text: "0"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
+                    targetEditor: editor
                 }
 
-                KeyButton {
+                InsertKey {
                     text: "#"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
+                    targetEditor: editor
                 }
 
-                KeyButton {
+                ModeKey {
                     text: "!@#"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        keyboardMode =
-                                Main.KeypadSelectModel.Special
-
-                        editor.forceActiveFocus()
-                    }
+                    targetWindow: root
+                    targetMode:
+                        Main.KeypadSelectModel.Special
                 }
 
-                // Row 5
-                KeyButton {
-                    text: "Spacebar"
-
-                    Layout.columnSpan: 4
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            " "
-                        )
-
-                        editor.forceActiveFocus()
-                    }
+                SpaceKey {
+                    targetEditor: editor
+                    columnSpan: 4
                 }
 
-                // Row 6
-                KeyButton {
-                    text: "←"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        if (editor.cursorPosition > 0) {
-                            editor.cursorPosition--
-                        }
-
-                        editor.forceActiveFocus()
-                    }
+                LeftKey {
+                    targetEditor: editor
                 }
 
-                KeyButton {
-                    text: "→"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        if (editor.cursorPosition < editor.length) {
-                            editor.cursorPosition++
-                        }
-
-                        editor.forceActiveFocus()
-                    }
+                RightKey {
+                    targetEditor: editor
                 }
 
-                KeyButton {
-                    text: "Dismiss"
-
-                    Layout.columnSpan: 2
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        keypad.visible = false
-                        editor.forceActiveFocus()
-                    }
+                DismissKey {
+                    targetKeypad: keypad
+                    targetEditor: editor
+                    columnSpan: 2
                 }
             }
 
-            // =====================================
-            // SPECIAL CHARACTER LAYOUT
-            // =====================================
-
+            // Special character layout
             GridLayout {
-                visible: keyboardMode === Main.KeypadSelectModel.Special
+                visible:keyboardMode ===Main.KeypadSelectModel.Special
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
                 columns: uiConstants.keypadColumns
 
-                uniformCellWidths: uiConstants.uniformCellWidths
-                uniformCellHeights: uiConstants.uniformCellHeights
+                uniformCellWidths:uiConstants.uniformCellWidths
+                uniformCellHeights:uiConstants.uniformCellHeights
+                columnSpacing:uiConstants.layoutSpacing
 
-                columnSpacing: uiConstants.layoutSpacing
-                rowSpacing: uiConstants.layoutSpacing
+                rowSpacing:uiConstants.layoutSpacing
 
-                // Row 1
-                KeyButton {
-                    text: "!"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
+                Repeater {
+                    model: ["!", "@", "#"]
+                    delegate: InsertKey {
+                        text: modelData
+                        targetEditor: editor
                     }
                 }
 
-                KeyButton {
-                    text: "@"
+                DeleteKey {
+                    targetEditor: editor
+                }
 
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+                Repeater {
+                    model: ["$", "%", "^"]
 
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
+                    delegate: InsertKey {
+                        text: modelData
+                        targetEditor: editor
                     }
                 }
 
-                KeyButton {
-                    text: "#"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-                KeyButton {
-                    text: "Delete"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        if (editor.cursorPosition > 0) {
-                            editor.remove(
-                                editor.cursorPosition - 1,
-                                editor.cursorPosition
-                            )
-                        }
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                // Row 2
-                KeyButton {
-                    text: "$"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                KeyButton {
-                    text: "%"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                KeyButton {
-                    text: "^"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                KeyButton {
+                ModeKey {
                     text: "ABC"
+                    targetWindow: root
+                    targetMode:Main.KeypadSelectModel.Alphabet
+                }
 
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+                Repeater {
+                    model: ["&", "*", "("]
 
-                    onClicked: {
-                        keyboardMode =
-                                Main.KeypadSelectModel.Alphabet
-
-                        editor.forceActiveFocus()
+                    delegate: InsertKey {
+                        text: modelData
+                        targetEditor: editor
                     }
                 }
 
-                // Row 3
-                KeyButton {
-                    text: "&"
+                EnterKey {
+                    targetEditor: editor
+                }
 
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+                Repeater {
+                    model: [")", "-", "+"]
 
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
+                    delegate: InsertKey {
+                        text: modelData
+                        targetEditor: editor
                     }
                 }
 
-                KeyButton {
-                    text: "*"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                KeyButton {
-                    text: "("
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-                KeyButton {
-                    text: "Enter"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            "\n"
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                // Row 4
-                KeyButton {
-                    text: ")"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                KeyButton {
-                    text: "-"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                KeyButton {
-                    text: "+"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            text
-                        )
-
-                        editor.forceActiveFocus()
-                    }
-                }
-
-                KeyButton {
+                ModeKey {
                     text: "123"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        keyboardMode =
-                                Main.KeypadSelectModel.Number
-
-                        editor.forceActiveFocus()
-                    }
+                    targetWindow: root
+                    targetMode:Main.KeypadSelectModel.Number
                 }
 
-                // Row 5
-                KeyButton {
-                    text: "Spacebar"
-
-                    Layout.columnSpan: 4
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        editor.insert(
-                            editor.cursorPosition,
-                            " "
-                        )
-
-                        editor.forceActiveFocus()
-                    }
+                SpaceKey {
+                    targetEditor: editor
+                    columnSpan: 4
                 }
 
-                // Row 6
-                KeyButton {
-                    text: "←"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        if (editor.cursorPosition > 0) {
-                            editor.cursorPosition--
-                        }
-
-                        editor.forceActiveFocus()
-                    }
+                LeftKey {
+                    targetEditor: editor
                 }
 
-                KeyButton {
-                    text: "→"
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        if (editor.cursorPosition < editor.length) {
-                            editor.cursorPosition++
-                        }
-
-                        editor.forceActiveFocus()
-                    }
+                RightKey {
+                    targetEditor: editor
                 }
 
-                KeyButton {
-                    text: "Dismiss"
-
-                    Layout.columnSpan: 2
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    onClicked: {
-                        keypad.visible = false
-                        editor.forceActiveFocus()
-                    }
+                DismissKey {
+                    targetKeypad: keypad
+                    targetEditor: editor
+                    columnSpan: 2
                 }
             }
         }
     }
+
     // Alphabet popup
     AlphabetPopup {
         id: alphabetPopup
